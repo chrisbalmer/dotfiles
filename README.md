@@ -33,6 +33,24 @@ Coder workspaces don't get `~/.zshrc.local`. Give them what they need as
 [Coder user secrets](https://coder.com/docs) injected as environment variables, for example
 `printf %s 'git.example.com' | coder secret create goprivate --env GOPRIVATE`.
 
+## MCP server tokens: `sync-mcp-tokens`
+
+MCP servers that need an API token read it from the macOS Keychain, so starting one never raises
+a 1Password prompt. `sync-mcp-tokens` copies each token from 1Password into the Keychain; run it
+on a new Mac and again whenever a token is rotated.
+
+The list of tokens is `MCP_TOKENS` in `~/.zshrc.local`, one entry per token: the Keychain service,
+the Keychain account, then the 1Password reference.
+
+```zsh
+MCP_TOKENS=(
+  "example laptop op://Private/example-api/credential"
+)
+```
+
+An MCP server's command then reads its token with
+`security find-generic-password -s example -a laptop -w`.
+
 ## Commit guard
 
 `setup.sh` sets `core.hooksPath` to `hooks/`, whose `pre-commit` refuses a commit that would
