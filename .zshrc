@@ -113,6 +113,36 @@ function btw() {
         --append-system-prompt "Format output for a terminal: use plain text, short lists, and code blocks where appropriate. Be concise, aim for a few sentences unless the question demands more."
 }
 
+# Copy MCP server tokens from 1Password into the macOS Keychain, where MCP
+# server commands read them without a 1Password prompt. Run it again after a
+# token is rotated. The list comes from ~/.zshrc.local, one entry per token:
+#   MCP_TOKENS=("<keychain service> <keychain account> op://<vault>/<item>/<field>")
+function sync-mcp-tokens() {
+    if [[ $CORE_OS != "MacOS" ]]; then
+        echo "sync-mcp-tokens needs the macOS Keychain." >&2
+        return 1
+    fi
+    if (( ${#MCP_TOKENS[@]} == 0 )); then
+        echo "Nothing to sync: set MCP_TOKENS in ~/.zshrc.local." >&2
+        return 1
+    fi
+    local entry service account ref token failed=0
+    for entry in "${MCP_TOKENS[@]}"; do
+        read -r service account ref <<< "$entry"
+        if [[ -z $ref ]]; then
+            echo "Skipped a malformed MCP_TOKENS entry for '$service'." >&2
+            failed=1
+        elif token=$(op read "$ref") && [[ -n $token ]] \
+            && security add-generic-password -U -s "$service" -a "$account" -w "$token"; then
+            echo "Synced $service ($account)."
+        else
+            echo "Failed to sync $service ($account)." >&2
+            failed=1
+        fi
+    done
+    return $failed
+}
+
 # Refresh ~/.zshrc.local from 1Password (macOS; see README)
 alias zshrc_local_sync="$DOTFILES_DIR/scripts/zshrc-local-sync.sh"
 
